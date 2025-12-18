@@ -1,0 +1,548 @@
+import React, { useState, useEffect } from 'react';
+import { 
+  BookOpen, 
+  Brain, 
+  Users, 
+  Activity, 
+  CheckCircle, 
+  AlertCircle, 
+  ArrowRight, 
+  ArrowUp, 
+  ArrowDown, 
+  RefreshCw,
+  Award,
+  Stethoscope,
+  ClipboardList
+} from 'lucide-react';
+
+// --- DATA: FLASHCARDS ---
+const FLASHCARDS_DATA = [
+  {
+    id: 1,
+    term: "CURE Hierarchy",
+    definition: "A prioritization framework: Critical (life-threatening), Urgent (time-sensitive/safety), Routine (daily care), and Extras (comfort/promotes hygiene).",
+    category: "Prioritization"
+  },
+  {
+    id: 2,
+    term: "5 Rights of Delegation",
+    definition: "1. Right Task\n2. Right Circumstance\n3. Right Person\n4. Right Direction/Communication\n5. Right Supervision/Evaluation",
+    category: "Delegation"
+  },
+  {
+    id: 3,
+    term: "Transformational Leadership",
+    definition: "A leadership style where the leader inspires and motivates team members to achieve a shared vision and exceed expectations, often focusing on personal growth.",
+    category: "Leadership"
+  },
+  {
+    id: 4,
+    term: "Transactional Leadership",
+    definition: "Focuses on supervision, organization, and performance; leaders promote compliance by followers through both rewards and punishments.",
+    category: "Leadership"
+  },
+  {
+    id: 5,
+    term: "SBAR Communication",
+    definition: "A standardized framework for handoff communication: Situation, Background, Assessment, Recommendation.",
+    category: "Communication"
+  },
+  {
+    id: 6,
+    term: "Laissez-Faire Leadership",
+    definition: "A 'hands-off' approach where the leader provides little direction, allowing the group to make their own decisions. Effective for highly skilled teams, but risky for new grads.",
+    category: "Leadership"
+  }
+];
+
+// --- DATA: DELEGATION MATCHING ---
+const DELEGATION_TASKS = [
+  { id: 't1', content: 'Initial Admission Assessment', correctRole: 'RN' },
+  { id: 't2', content: 'Reinforce Teaching on Insulin', correctRole: 'LPN' },
+  { id: 't3', content: 'Ambulate Stable Patient', correctRole: 'UAP' },
+  { id: 't4', content: 'Administer IV Push Medication', correctRole: 'RN' },
+  { id: 't5', content: 'Routine Vital Signs', correctRole: 'UAP' },
+  { id: 't6', content: 'Sterile Dressing Change (Uncomplicated)', correctRole: 'LPN' },
+  { id: 't7', content: 'Develop Plan of Care', correctRole: 'RN' },
+  { id: 't8', content: 'Feed Patient with Dysphagia', correctRole: 'RN' } 
+];
+
+// --- DATA: PRIORITIZATION SCENARIO ---
+const PATIENTS_INITIAL = [
+  { 
+    id: 'p1', 
+    name: 'Mr. Smith', 
+    condition: 'Post-op Day 2 requiring dressing change.', 
+    acuity: 'Routine', 
+    rank: 3 
+  },
+  { 
+    id: 'p2', 
+    name: 'Ms. Jones', 
+    condition: 'Asthmatic with audible stridor and O2 sat 88%.', 
+    acuity: 'Critical', 
+    rank: 1 
+  },
+  { 
+    id: 'p3', 
+    name: 'Mrs. White', 
+    condition: 'Diabetic requesting lunch tray (Blood Sugar 140).', 
+    acuity: 'Extras/Routine', 
+    rank: 4 
+  },
+  { 
+    id: 'p4', 
+    name: 'Mr. Brown', 
+    condition: 'Complaining of new onset chest pressure and nausea.', 
+    acuity: 'Urgent/Critical', 
+    rank: 2 
+  }
+];
+
+// --- DATA: CASE STUDY ---
+const CASE_STUDY = {
+  title: "The Uncooperative Team Member",
+  intro: "You are the Charge Nurse on a busy Med-Surg unit. A new UAP, Sarah, has been seen sitting in the breakroom frequently while call lights are going off. An LPN, Mark, comes to you frustrated, saying, 'I asked Sarah to take vitals in Room 302 twenty minutes ago, and she still hasn't done it.'",
+  stages: [
+    {
+      id: 1,
+      question: "What is your immediate first step based on Professional Concepts?",
+      options: [
+        { text: "Immediately write Sarah up for insubordination.", correct: false, feedback: "Incorrect. While documentation is important, you have not yet gathered facts or investigated the barrier." },
+        { text: "Go take the vitals yourself to ensure patient safety, then ignore the issue.", correct: false, feedback: "Incorrect. This ensures safety but fails in 'Right Supervision' and management." },
+        { text: "Assess the patient in Room 302 yourself for safety, then find Sarah to have a private conversation.", correct: true, feedback: "Correct! Patient safety is priority #1. Once safety is assured, you must address the delegation breakdown privately." }
+      ]
+    },
+    {
+      id: 2,
+      question: "You find Sarah. She says, 'I didn't do it because that patient screams at me every time I go in there.' What is the best response?",
+      options: [
+        { text: "'That is part of the job. You need to toughen up.'", correct: false, feedback: "Incorrect. This is dismissive and does not address the barrier to delegation." },
+        { text: "'I understand that is difficult. Let's go in together so I can observe the behavior and we can find a strategy.'", correct: true, feedback: "Correct! This provides support, assesses the situation (Barrier to Delegation), and models professional behavior." },
+        { text: "'Okay, I will ask Mark to do it from now on.'", correct: false, feedback: "Incorrect. This is 'Reverse Delegation' and does not solve the staffing issue." }
+      ]
+    }
+  ]
+};
+
+// --- COMPONENTS ---
+
+const Header = ({ activeTab, setActiveTab }) => (
+  <header className="bg-slate-900 text-white p-4 shadow-lg">
+    <div className="max-w-4xl mx-auto flex flex-col md:flex-row justify-between items-center">
+      <div className="flex items-center space-x-2 mb-4 md:mb-0">
+        <div className="bg-teal-500 p-2 rounded-lg">
+          <Stethoscope size={24} className="text-white" />
+        </div>
+        <div>
+          <h1 className="text-xl font-bold">OpenRN Management Hub</h1>
+          <p className="text-slate-400 text-sm">Ch 1-3: Leadership, Prioritization, Delegation</p>
+        </div>
+      </div>
+      <nav className="flex space-x-2 overflow-x-auto w-full md:w-auto pb-2 md:pb-0">
+        {[
+          { id: 'flashcards', label: 'Study Deck', icon: BookOpen },
+          { id: 'delegation', label: 'Delegation', icon: Users },
+          { id: 'prioritization', label: 'Prioritization', icon: Activity },
+          { id: 'casestudy', label: 'Case Study', icon: Brain },
+        ].map((tab) => (
+          <button
+            key={tab.id}
+            onClick={() => setActiveTab(tab.id)}
+            className={`flex items-center space-x-2 px-4 py-2 rounded-full transition-all text-sm font-medium whitespace-nowrap ${
+              activeTab === tab.id 
+                ? 'bg-teal-500 text-white shadow-md' 
+                : 'bg-slate-800 text-slate-300 hover:bg-slate-700'
+            }`}
+          >
+            <tab.icon size={16} />
+            <span>{tab.label}</span>
+          </button>
+        ))}
+      </nav>
+    </div>
+  </header>
+);
+
+const Flashcards = () => {
+  const [currentIndex, setCurrentIndex] = useState(0);
+  const [isFlipped, setIsFlipped] = useState(false);
+
+  const nextCard = () => {
+    setIsFlipped(false);
+    setTimeout(() => setCurrentIndex((prev) => (prev + 1) % FLASHCARDS_DATA.length), 300);
+  };
+
+  const prevCard = () => {
+    setIsFlipped(false);
+    setTimeout(() => setCurrentIndex((prev) => (prev - 1 + FLASHCARDS_DATA.length) % FLASHCARDS_DATA.length), 300);
+  };
+
+  const currentCard = FLASHCARDS_DATA[currentIndex];
+
+  return (
+    <div className="flex flex-col items-center justify-center min-h-[50vh] p-4">
+      <div className="w-full max-w-lg mb-6 flex justify-between items-center text-slate-500">
+        <span>Card {currentIndex + 1} of {FLASHCARDS_DATA.length}</span>
+        <span className="font-semibold text-teal-600">{currentCard.category}</span>
+      </div>
+
+      <div 
+        onClick={() => setIsFlipped(!isFlipped)}
+        className="group perspective w-full max-w-lg h-64 cursor-pointer"
+      >
+        <div className={`relative preserve-3d w-full h-full duration-500 transition-transform ${isFlipped ? 'rotate-y-180' : ''}`}>
+          <div className="absolute backface-hidden w-full h-full bg-white border-2 border-slate-200 rounded-2xl shadow-xl flex flex-col items-center justify-center p-8 text-center hover:border-teal-400 transition-colors">
+            <h3 className="text-2xl font-bold text-slate-800">{currentCard.term}</h3>
+            <p className="mt-4 text-slate-400 text-sm font-medium">Click to Flip</p>
+          </div>
+          <div className="absolute rotate-y-180 backface-hidden w-full h-full bg-teal-50 border-2 border-teal-500 rounded-2xl shadow-xl flex flex-col items-center justify-center p-8 text-center">
+            <p className="text-lg text-slate-700 font-medium leading-relaxed whitespace-pre-line">{currentCard.definition}</p>
+          </div>
+        </div>
+      </div>
+
+      <div className="flex space-x-4 mt-8">
+        <button onClick={prevCard} className="px-6 py-2 bg-slate-200 hover:bg-slate-300 rounded-lg font-medium text-slate-700 transition-colors">
+          Previous
+        </button>
+        <button onClick={nextCard} className="px-6 py-2 bg-slate-800 hover:bg-slate-900 rounded-lg font-medium text-white transition-colors">
+          Next Card
+        </button>
+      </div>
+    </div>
+  );
+};
+
+const DelegationGame = () => {
+  const [tasks, setTasks] = useState([...DELEGATION_TASKS].sort(() => Math.random() - 0.5));
+  const [feedback, setFeedback] = useState(null);
+  const [score, setScore] = useState(0);
+  const [completed, setCompleted] = useState(false);
+
+  const currentTask = tasks[0];
+
+  const handleAssign = (role) => {
+    if (!currentTask || feedback) return;
+
+    if (role === currentTask.correctRole) {
+      setFeedback({ type: 'success', message: 'Correct! Good use of scope of practice.' });
+      setScore(score + 1);
+      setTimeout(() => {
+        setFeedback(null);
+        const newTasks = tasks.slice(1);
+        setTasks(newTasks);
+        if (newTasks.length === 0) setCompleted(true);
+      }, 1000);
+    } else {
+      setFeedback({ type: 'error', message: `Incorrect. ${currentTask.content} is best performed by ${currentTask.correctRole}.` });
+      setTimeout(() => setFeedback(null), 2000);
+    }
+  };
+
+  const resetGame = () => {
+    setTasks([...DELEGATION_TASKS].sort(() => Math.random() - 0.5));
+    setScore(0);
+    setCompleted(false);
+    setFeedback(null);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto p-4">
+      <div className="bg-white rounded-xl shadow-md p-6">
+        <div className="flex justify-between items-center mb-6">
+          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2">
+            <ClipboardList className="text-teal-500" /> Delegation Dojo
+          </h2>
+          <div className="bg-slate-100 px-4 py-2 rounded-full font-bold text-slate-600">
+            Score: {score}/{DELEGATION_TASKS.length}
+          </div>
+        </div>
+
+        {completed ? (
+          <div className="text-center py-12">
+            <Award size={64} className="mx-auto text-yellow-500 mb-4" />
+            <h3 className="text-2xl font-bold text-slate-800 mb-2">Shift Complete!</h3>
+            <p className="text-slate-600 mb-6">You have successfully delegated all tasks.</p>
+            <button onClick={resetGame} className="bg-teal-600 text-white px-6 py-3 rounded-lg hover:bg-teal-700 font-medium">
+              Start New Shift
+            </button>
+          </div>
+        ) : (
+          <div className="space-y-8">
+            <div className="bg-slate-50 border-2 border-slate-200 p-8 rounded-xl text-center min-h-[160px] flex flex-col items-center justify-center relative">
+              <span className="text-xs uppercase tracking-wider text-slate-400 font-bold mb-2">Pending Task</span>
+              <p className="text-xl font-medium text-slate-800">{currentTask.content}</p>
+              
+              {feedback && (
+                <div className={`absolute bottom-4 px-4 py-2 rounded-lg text-sm font-bold animate-pulse ${
+                  feedback.type === 'success' ? 'bg-green-100 text-green-700' : 'bg-red-100 text-red-700'
+                }`}>
+                  {feedback.message}
+                </div>
+              )}
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
+              {[
+                { role: 'RN', desc: 'Assessment, Teaching, Clinical Judgment, Unstable Pts' },
+                { role: 'LPN', desc: 'Stable Pts, Sterile Procedures, Meds (Oral/IM), Reinforce Teaching' },
+                { role: 'UAP', desc: 'ADLs, Hygiene, Routine Vitals, Ambulation' }
+              ].map((bucket) => (
+                <button
+                  key={bucket.role}
+                  onClick={() => handleAssign(bucket.role)}
+                  className="bg-white border-2 border-slate-200 hover:border-teal-500 hover:bg-teal-50 transition-all p-6 rounded-xl flex flex-col items-center text-center group"
+                >
+                  <span className="text-2xl font-black text-slate-700 group-hover:text-teal-600 mb-2">{bucket.role}</span>
+                  <span className="text-xs text-slate-500 leading-tight">{bucket.desc}</span>
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const PrioritizationSorter = () => {
+  const [patients, setPatients] = useState([...PATIENTS_INITIAL].sort(() => Math.random() - 0.5));
+  const [submitted, setSubmitted] = useState(false);
+  const [result, setResult] = useState(null);
+
+  const moveUp = (index) => {
+    if (index === 0) return;
+    const newPatients = [...patients];
+    [newPatients[index - 1], newPatients[index]] = [newPatients[index], newPatients[index - 1]];
+    setPatients(newPatients);
+  };
+
+  const moveDown = (index) => {
+    if (index === patients.length - 1) return;
+    const newPatients = [...patients];
+    [newPatients[index + 1], newPatients[index]] = [newPatients[index], newPatients[index + 1]];
+    setPatients(newPatients);
+  };
+
+  const checkOrder = () => {
+    const sortedMaster = [...PATIENTS_INITIAL].sort((a,b) => a.rank - b.rank);
+    const isCorrect = patients.every((p, i) => p.id === sortedMaster[i].id);
+    setSubmitted(true);
+    setResult(isCorrect);
+  };
+
+  const reset = () => {
+    setPatients([...PATIENTS_INITIAL].sort(() => Math.random() - 0.5));
+    setSubmitted(false);
+    setResult(null);
+  };
+
+  return (
+    <div className="max-w-3xl mx-auto p-4">
+      <div className="bg-white rounded-xl shadow-md p-6">
+        <div className="mb-6">
+          <h2 className="text-2xl font-bold text-slate-800 flex items-center gap-2 mb-2">
+            <Activity className="text-teal-500" /> NGN Prioritization
+          </h2>
+          <p className="text-slate-600">
+            <strong>Task:</strong> Arrange the patients from 
+            <span className="text-red-600 font-bold"> Highest Priority</span> to 
+            <span className="text-green-600 font-bold"> Lowest Priority</span>.
+          </p>
+        </div>
+
+        <div className="space-y-3 mb-6">
+          {patients.map((patient, index) => (
+            <div 
+              key={patient.id} 
+              className={`flex items-center p-4 rounded-lg border-2 transition-all ${
+                submitted 
+                  ? (patient.rank === index + 1 ? 'border-green-500 bg-green-50' : 'border-red-500 bg-red-50')
+                  : 'border-slate-200 bg-white'
+              }`}
+            >
+              <div className="bg-slate-100 text-slate-700 font-bold w-8 h-8 flex items-center justify-center rounded-full mr-4">
+                {index + 1}
+              </div>
+              <div className="flex-1">
+                <h4 className="font-bold text-slate-800">{patient.name}</h4>
+                <p className="text-sm text-slate-600">{patient.condition}</p>
+              </div>
+              
+              {!submitted && (
+                <div className="flex flex-col gap-1 ml-2">
+                  <button onClick={() => moveUp(index)} disabled={index === 0} className="p-1 hover:bg-slate-100 rounded disabled:opacity-30">
+                    <ArrowUp size={20} />
+                  </button>
+                  <button onClick={() => moveDown(index)} disabled={index === patients.length - 1} className="p-1 hover:bg-slate-100 rounded disabled:opacity-30">
+                    <ArrowDown size={20} />
+                  </button>
+                </div>
+              )}
+            </div>
+          ))}
+        </div>
+
+        {!submitted ? (
+          <button onClick={checkOrder} className="w-full bg-slate-800 text-white py-3 rounded-lg font-bold hover:bg-slate-900">
+            Submit Order
+          </button>
+        ) : (
+          <div className="bg-slate-50 p-6 rounded-lg border border-slate-200">
+            <div className="flex items-center gap-2 mb-4">
+              {result ? <CheckCircle className="text-green-600" /> : <AlertCircle className="text-red-600" />}
+              <span className={`font-bold text-lg ${result ? 'text-green-700' : 'text-red-700'}`}>
+                {result ? "Perfect Triage!" : "Priority Review Required."}
+              </span>
+            </div>
+            <div className="text-sm text-slate-700 space-y-2">
+              <p><strong>Rationale:</strong></p>
+              <ul className="list-disc pl-5 space-y-1">
+                <li><strong>1. Ms. Jones:</strong> Airway/Breathing (Stridor) is always priority.</li>
+                <li><strong>2. Mr. Brown:</strong> Chest pressure suggests Circulation issue.</li>
+                <li><strong>3. Mr. Smith:</strong> Stable post-op.</li>
+                <li><strong>4. Mrs. White:</strong> Non-urgent comfort/hunger request.</li>
+              </ul>
+            </div>
+            <button onClick={reset} className="mt-4 flex items-center gap-2 text-teal-600 font-bold hover:underline">
+              <RefreshCw size={16} /> Try Again
+            </button>
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+const CaseStudy = () => {
+  const [step, setStep] = useState(0);
+  const [selectedChoice, setSelectedChoice] = useState(null);
+  const [isFinished, setIsFinished] = useState(false);
+
+  const handleChoice = (option) => {
+    // Prevent clicking again once a choice is made for this step
+    if (selectedChoice) return;
+
+    setSelectedChoice(option);
+
+    if (option.correct) {
+      if (step < CASE_STUDY.stages.length - 1) {
+        // Correct but more steps remain
+        setTimeout(() => {
+          setStep(step + 1);
+          setSelectedChoice(null);
+        }, 2000);
+      } else {
+        // Correct and final step
+        setTimeout(() => {
+          setIsFinished(true);
+        }, 1500);
+      }
+    } else {
+      // Incorrect - allow them to try again after a delay
+      setTimeout(() => {
+        setSelectedChoice(null);
+      }, 2000);
+    }
+  };
+
+  const currentStage = CASE_STUDY.stages[step];
+
+  return (
+    <div className="max-w-3xl mx-auto p-4">
+      <div className="bg-white rounded-xl shadow-lg overflow-hidden">
+        <div className="bg-slate-800 p-6 text-white">
+          <h2 className="text-2xl font-bold mb-2 flex items-center gap-2">
+            <Brain className="text-teal-400" /> {CASE_STUDY.title}
+          </h2>
+          <p className="text-slate-300 italic">{CASE_STUDY.intro}</p>
+        </div>
+
+        <div className="p-6">
+          {!isFinished ? (
+            <>
+              <div className="mb-6">
+                <span className="bg-teal-100 text-teal-800 text-xs font-bold px-2 py-1 rounded uppercase mb-2 inline-block">
+                  Decision Point {step + 1} of {CASE_STUDY.stages.length}
+                </span>
+                <h3 className="text-xl font-bold text-slate-800">{currentStage.question}</h3>
+              </div>
+
+              <div className="space-y-3">
+                {currentStage.options.map((option, idx) => {
+                  const isThisChoice = selectedChoice?.text === option.text;
+                  const showCorrect = isThisChoice && option.correct;
+                  const showIncorrect = isThisChoice && !option.correct;
+                  
+                  return (
+                    <button
+                      key={idx}
+                      onClick={() => handleChoice(option)}
+                      className={`w-full text-left p-4 rounded-lg border-2 transition-all flex items-start gap-3 ${
+                        showCorrect ? 'border-green-500 bg-green-50' : 
+                        showIncorrect ? 'border-red-500 bg-red-50' : 
+                        'border-slate-100 hover:border-slate-300 hover:bg-slate-50'
+                      }`}
+                    >
+                      <div className={`mt-1 min-w-[20px] h-[20px] rounded-full border-2 flex items-center justify-center ${
+                        showCorrect ? 'border-green-500 text-green-600' : 
+                        showIncorrect ? 'border-red-500 text-red-600' : 
+                        'border-slate-300 text-transparent'
+                      }`}>
+                        {showCorrect && <CheckCircle size={14} />}
+                        {showIncorrect && <AlertCircle size={14} />}
+                      </div>
+                      <div className="flex-1">
+                        <span className="font-medium text-slate-700">{option.text}</span>
+                        {isThisChoice && (
+                          <p className={`text-sm mt-2 font-semibold ${option.correct ? 'text-green-700' : 'text-red-700'}`}>
+                            {option.feedback}
+                          </p>
+                        )}
+                      </div>
+                    </button>
+                  );
+                })}
+              </div>
+            </>
+          ) : (
+            <div className="text-center py-8">
+              <Award size={64} className="mx-auto text-teal-500 mb-4" />
+              <h3 className="text-3xl font-bold text-slate-800 mb-4">Leadership Mastery!</h3>
+              <p className="text-lg text-slate-600 mb-8 max-w-md mx-auto">
+                You correctly identified that safety is the first priority, and that the "Right Supervision" 
+                includes identifying and addressing barriers to delegation like fear or conflict.
+              </p>
+              <button 
+                onClick={() => {setStep(0); setSelectedChoice(null); setIsFinished(false);}} 
+                className="bg-slate-800 text-white px-8 py-3 rounded-xl font-bold hover:bg-slate-900 transition-transform active:scale-95"
+              >
+                Restart Scenario
+              </button>
+            </div>
+          )}
+        </div>
+      </div>
+    </div>
+  );
+};
+
+const App = () => {
+  const [activeTab, setActiveTab] = useState('flashcards');
+
+  return (
+    <div className="min-h-screen bg-slate-100 font-sans text-slate-900 pb-12">
+      <Header activeTab={activeTab} setActiveTab={setActiveTab} />
+      
+      <main className="container mx-auto mt-8 px-4">
+        {activeTab === 'flashcards' && <Flashcards />}
+        {activeTab === 'delegation' && <DelegationGame />}
+        {activeTab === 'prioritization' && <PrioritizationSorter />}
+        {activeTab === 'casestudy' && <CaseStudy />}
+      </main>
+    </div>
+  );
+};
+
+export default App;
